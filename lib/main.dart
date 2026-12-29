@@ -1752,7 +1752,214 @@ class GameWorld {
     _turn(g, to.direction, dt * 7);
     return false;
   }
+  void triggerAlarm(Offset pos, String reason) {
+    lastKnown = pos;
+    if (alarmTimer <= 0) {
+      Audio.alarm();
+      addFloat(pos, 'ALARM! $reason', Palette.red, 1.4);
+    }
+    alarmTimer = 14.0;
+    for (final Guard g in guards) {
+      g.state = GuardState.alert;
+      g.target = pos;
+    }
+  }
+
+  void _updateAlarm(double dt) {
+    if (alarmTimer > 0) {
+      alarmTimer = math.max(0, alarmTimer - dt);
+      if (alarmTimer == 0) {
+        for (final Guard g in guards) {
+          g.state = GuardState.patrol;
+          g.target = null;
+        }
+      }
+    }
+  }
+
+  void _updateEffects(double dt) {
+    for (final Lure l in lures) {
+      l.pulse += dt * 4;
+      if (l.pulse >= 1.0) {
+        l.pulse -= 1.0;
+        l.pulses++;
+        for (final Guard g in guards) {
+          if ((g.pos - l.pos).distance < 210 && g.state != GuardState.alert) {
+            g.state = GuardState.investigate;
+            g.target = l.pos;
+          }
+        }
+      }
+    }
+    lures.removeWhere((l) => l.pulses >= 3 && l.pulse >= 0);
+
+    for (final FloatText f in floats) {
+      f.age += dt;
+      f.pos = f.pos.translate(0, -24 * dt);
+    }
+    floats.removeWhere((f) => f.age >= f.life);
+  }
+
+  void _fail(String reason) {
+    if (ended) return;
+    ended = true;
+    won = false;
+    endReason = reason;
+    Audio.fail();
+  }
+
+  void _win() {
+    if (ended) return;
+    ended = true;
+    won = true;
+    Audio.win();
+  }
+
+  void throwLure() {
+    if (lureCharges <= 0) return;
+    lureCharges--;
+    final Offset dir = Offset(math.cos(agentAngle), math.sin(agentAngle));
+    Offset target = agentPos + dir * 110;
+    if (!passable(target.dx, target.dy)) target = agentPos;
+    lures.add(Lure(target));
+    Audio.lure();
+    addFloat(target, 'NOISE LURE', Palette.amber);
+  }
+
+  void fireEmp() {
+    if (empCharges <= 0) return;
+    empCharges--;
+    Audio.emp();
+    addFloat(agentPos, 'EMP PULSE!', Palette.cyan, 1.2);
+    for (final CameraUnit c in cameras) {
+      if ((c.pos - agentPos).distance < 220) {
+        c.disabled = 8.0;
+      }
+    }
+    for (final LaserGrid l in lasers) {
+      final Offset mid = Offset((l.a.dx + l.b.dx) / 2, (l.a.dy + l.b.dy) / 2);
+      if ((mid - agentPos).distance < 220) {
+        l.disabled = 8.0;
+      }
+    }
+  }
+
+  ActionPrompt? currentAction() {
+    for (final Door d in doors) {
+      if (d.locked && (d.center - agentPos).distance < 54) {
+        return ActionPrompt(ActionKind.lockpick, 'PICK LOCK', d);
+      }
+    }
+    for (final Terminal t in terminals) {
+      if (!t.hacked && (t.pos - agentPos).distance < 54) {
+        return ActionPrompt(ActionKind.hack, 'HACK TERMINAL', t);
+      }
+    }
+    for (final IntelItem i in intels) {
+      if (!i.collected && (i.pos - agentPos).distance < 48) {
+        return ActionPrompt(ActionKind.intel, 'STEAL INTEL', i);
+      }
+    }
+    for (final Guard g in guards) {
+      if (!g.knockedOut &&
+          g.state != GuardState.alert &&
+          (g.pos - agentPos).distance < 46) {
+        return ActionPrompt(ActionKind.takedown, 'TAKEDOWN', g);
+      }
+    }
+    return null;
+  }
+
+  MiniGameRequest? interact() {
+    final ActionPrompt? act = currentAction();
+    if (act == null) return null;
+    if (act.kind == ActionKind.lockpick) {
+      return MiniGameRequest(MiniGameType.lockpick, act.target);
+    }
+    if (act.kind == ActionKind.hack) {
+      return MiniGameRequest(MiniGameType.hack, act.target);
+    }
+    if (act.kind == ActionKind.intel) {
+      final IntelItem i = act.target as IntelItem;
+      i.collected = true;
+      Audio.pickup();
+      addFloat(i.pos, 'INTEL ACQUIRED', Palette.gold, 1.2);
+    }
+    if (act.kind == ActionKind.takedown) {
+      final Guard g = act.target as Guard;
+      g.knockedOut = true;
+      Audio.takedown();
+      addFloat(g.pos, 'TAKEDOWN', Palette.green);
+    }
+    return null;
+  }
+
+  void resolveMiniGame(MiniGameRequest req, bool success) {
+    if (!success) {
+      triggerAlarm(agentPos, 'SECURITY TAMPER');
+      return;
+    }
+    if (req.type == MiniGameType.lockpick) {
+      final Door d = req.target as Door;
+      d.locked = false;
+      d.open = true;
+      Audio.unlock();
+      addFloat(d.center, 'UNLOCKED', Palette.green);
+    } else if (req.type == MiniGameType.hack) {
+      final Terminal t = req.target as Terminal;
+      t.hacked = true;
+      Audio.unlock();
+      addFloat(t.pos, 'SYSTEM BYPASSED', Palette.cyan);
+      for (final LaserGrid l in lasers) {
+        l.disabled = 999;
+      }
+      for (final CameraUnit c in cameras) {
+        c.disabled = 999;
+      }
+    }
+  }
+
+  List<Offset> findPath(Point<int> start, Point<int> goal) {
+    if (start == goal) return <Offset>[centerOf(goal)];
+    final Queue<Point<int>> q = Queue<Point<int>>()..add(start);
+    final Map<Point<int>, Point<int>?> parent = <Point<int>, Point<int>?>{
+      start: null
+    };
+    const List<Point<int>> dirs = <Point<int>>[
+      Point<int>(1, 0),
+      Point<int>(-1, 0),
+      Point<int>(0, 1),
+      Point<int>(0, -1),
+    ];
+    while (q.isNotEmpty) {
+      final Point<int> cur = q.removeFirst();
+      if (cur == goal) break;
+      for (final Point<int> d in dirs) {
+        final Point<int> nxt = Point<int>(cur.x + d.x, cur.y + d.y);
+        if (parent.containsKey(nxt)) continue;
+        if (!cellPassable(nxt.x, nxt.y)) continue;
+        parent[nxt] = cur;
+        q.add(nxt);
+      }
+    }
+    if (!parent.containsKey(goal)) return <Offset>[centerOf(goal)];
+    final List<Offset> path = <Offset>[];
+    Point<int>? cur = goal;
+    while (cur != null && cur != start) {
+      path.add(centerOf(cur));
+      cur = parent[cur];
+    }
+    return path.reversed.toList();
+  }
 }
+
+class Lure {
+  Lure(this.pos);
+  final Offset pos;
+  double pulse = 0;
+  int pulses = 0;
+}
+
   // ============================================================================
 // 7. PAINTERS
 // ============================================================================

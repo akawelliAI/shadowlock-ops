@@ -1753,12 +1753,6 @@ class GameWorld {
     return false;
   }
 
-  Create a massive, production-ready, deeply detailed horizontal (landscape) top-down tactical stealth
-claude-sonnet-5.6
-Here is the rest of the game in 6 separate code boxes (Blocks 2 to 7), none much bigger than the first. Tap Copy on each one and paste it at the bottom of main.dart, in order.
-
-Block 2 of 7: Missions
-dart
   // ============================================================================
 // 7. PAINTERS
 // ============================================================================

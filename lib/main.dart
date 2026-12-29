@@ -681,6 +681,14 @@ class Particle {
 }
 
 class FloatText {
+  FloatText(this.pos, this.text, this.color, [this.life = 1.0]);
+  Offset pos;
+  final String text;
+  final Color color;
+  double life;
+  double age = 0;
+}
+
   // ============================================================================
 // 5. MISSION DEFINITIONS
 // ============================================================================

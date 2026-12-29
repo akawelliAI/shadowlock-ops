@@ -1752,199 +1752,247 @@ class GameWorld {
     _turn(g, to.direction, dt * 7);
     return false;
   }
-  void triggerAlarm(Offset pos, String reason) {
-    lastKnown = pos;
-    if (alarmTimer <= 0) {
-      Audio.alarm();
-      addFloat(pos, 'ALARM! $reason', Palette.red, 1.4);
+    void triggerAlarm(Offset at, String reason) {
+    lastKnown = at;
+    if (!alarm) {
+      alarm = true;
+      alarmCount++;
+      ArcadeAudio.alarm();
+      say('ALARM: $reason', 3.0);
     }
-    alarmTimer = 14.0;
-    for (final Guard g in guards) {
-      g.state = GuardState.alert;
-      g.target = pos;
+    lockdown = 16.0;
+    evade = 0;
+    for (final Guard g in level.guards) {
+      if (g.isDown) continue;
+      g.awareness = 1.0;
+      g.lastSeen = at;
     }
   }
 
   void _updateAlarm(double dt) {
-    if (alarmTimer > 0) {
-      alarmTimer = math.max(0, alarmTimer - dt);
-      if (alarmTimer == 0) {
-        for (final Guard g in guards) {
-          g.state = GuardState.patrol;
-          g.target = null;
-        }
+    if (!alarm) return;
+    if (seenByAnyone) {
+      lockdown = math.max(lockdown, 12.0);
+      evade = 0;
+    } else {
+      lockdown = math.max(0, lockdown - dt);
+      evade += dt;
+      if (lockdown == 0 || evade >= 8.0) {
+        alarm = false;
+        evade = 0;
+        say('Alert subsided.', 2.0);
       }
     }
   }
 
   void _updateEffects(double dt) {
-    for (final Lure l in lures) {
-      l.pulse += dt * 4;
-      if (l.pulse >= 1.0) {
-        l.pulse -= 1.0;
-        l.pulses++;
-        for (final Guard g in guards) {
-          if ((g.pos - l.pos).distance < 210 && g.state != GuardState.alert) {
-            g.state = GuardState.investigate;
-            g.target = l.pos;
+    if (messagetime > 0) messagetime = math.max(0, messagetime - dt);
+    if (_shockCooldown > 0) _shockCooldown = math.max(0, _shockCooldown - dt);
+    if (empFlash > 0) empFlash = math.max(0, empFlash - dt);
+    if (hurtFlash > 0) hurtFlash = math.max(0, hurtFlash - dt);
+
+    for (final NoiseRing r in rings) {
+      r.t += dt * 2.2;
+    }
+    rings.removeWhere((r) => r.t >= 1.0);
+
+    for (final Particle p in particles) {
+      p.age += dt;
+      p.pos += p.vel * dt;
+    }
+    particles.removeWhere((p) => p.age >= p.life);
+
+    for (final FloatText f in texts) {
+      f.age += dt;
+      f.pos = f.pos.translate(0, -24 * dt);
+    }
+    texts.removeWhere((f) => f.age >= f.life);
+
+    for (final Lure l in thrown) {
+      l.t += dt;
+      if (!l.triggered && l.t >= 0.45) {
+        l.triggered = true;
+        rings.add(NoiseRing(l.pos, 240));
+        ArcadeAudio.lure();
+        for (final Guard g in level.guards) {
+          if (!g.isDown && (g.pos - l.pos).distance <= 240) {
+            g.lastSeen = l.pos;
+            g.awareness = math.max(g.awareness, 0.55);
           }
         }
       }
     }
-    lures.removeWhere((l) => l.pulses >= 3 && l.pulse >= 0);
-
-    for (final FloatText f in floats) {
-      f.age += dt;
-      f.pos = f.pos.translate(0, -24 * dt);
-    }
-    floats.removeWhere((f) => f.age >= f.life);
+    thrown.removeWhere((l) => l.t >= 1.4);
   }
 
   void _fail(String reason) {
-    if (ended) return;
-    ended = true;
-    won = false;
-    endReason = reason;
-    Audio.fail();
+    if (status != GameStatus.playing) return;
+    status = GameStatus.failed;
+    failReason = reason;
+    ArcadeAudio.fail();
   }
 
   void _win() {
-    if (ended) return;
-    ended = true;
-    won = true;
-    Audio.win();
+    if (status != GameStatus.playing) return;
+    status = GameStatus.won;
+    final String rank = alarmCount == 0 && time <= info.parSeconds
+        ? 'S'
+        : alarmCount == 0
+            ? 'A'
+            : alarmCount == 1
+                ? 'B'
+                : 'C';
+    final int reward = info.baseReward + bonusCash + (alarmCount == 0 ? 250 : 0);
+    final int score = math.max(100, reward + (takedowns * 50) - (alarmCount * 200));
+    result = MissionResult(rank, reward, score);
+    ArcadeAudio.win();
   }
 
   void throwLure() {
-    if (lureCharges <= 0) return;
-    lureCharges--;
-    final Offset dir = Offset(math.cos(agentAngle), math.sin(agentAngle));
-    Offset target = agentPos + dir * 110;
-    if (!passable(target.dx, target.dy)) target = agentPos;
-    lures.add(Lure(target));
-    Audio.lure();
-    addFloat(target, 'NOISE LURE', Palette.amber);
+    if (lures <= 0) return;
+    lures--;
+    final Offset dir = Offset(math.cos(facing), math.sin(facing));
+    Offset target = pos + dir * 115;
+    if (!_canStand(target)) target = pos;
+    thrown.add(Lure(target));
+    floatText(target, 'NOISE LURE', const Color(0xFFFBBF24));
   }
 
   void fireEmp() {
-    if (empCharges <= 0) return;
-    empCharges--;
-    Audio.emp();
-    addFloat(agentPos, 'EMP PULSE!', Palette.cyan, 1.2);
-    for (final CameraUnit c in cameras) {
-      if ((c.pos - agentPos).distance < 220) {
-        c.disabled = 8.0;
+    if (emps <= 0) return;
+    emps--;
+    empFlash = 1.0;
+    ArcadeAudio.emp();
+    burst(pos, const Color(0xFF38BDF8), 24);
+    floatText(pos, 'EMP PULSE!', const Color(0xFF38BDF8));
+    for (final CameraUnit c in level.cameras) {
+      if ((c.pos - pos).distance <= 230) {
+        c.disabledTimer = 9.0;
       }
     }
-    for (final LaserGrid l in lasers) {
-      final Offset mid = Offset((l.a.dx + l.b.dx) / 2, (l.a.dy + l.b.dy) / 2);
-      if ((mid - agentPos).distance < 220) {
-        l.disabled = 8.0;
+    for (final LaserGrid l in level.lasers) {
+      if ((centerOf(l.a) - pos).distance <= 230) {
+        l.disabledTimer = 9.0;
       }
     }
   }
 
-  ActionPrompt? currentAction() {
-    for (final Door d in doors) {
-      if (d.locked && (d.center - agentPos).distance < 54) {
-        return ActionPrompt(ActionKind.lockpick, 'PICK LOCK', d);
+  GameAction currentAction() {
+    for (final Door d in level.doors) {
+      if (d.locked && (centerOf(d.cell) - pos).distance <= 56) {
+        return GameAction(ActionKind.lockpick, 'PICK LOCK', d);
       }
     }
-    for (final Terminal t in terminals) {
-      if (!t.hacked && (t.pos - agentPos).distance < 54) {
-        return ActionPrompt(ActionKind.hack, 'HACK TERMINAL', t);
+    for (final Terminal t in level.terminals) {
+      if (!t.hacked && (centerOf(t.cell) - pos).distance <= 56) {
+        return GameAction(ActionKind.hack, 'HACK', t);
       }
     }
-    for (final IntelItem i in intels) {
-      if (!i.collected && (i.pos - agentPos).distance < 48) {
-        return ActionPrompt(ActionKind.intel, 'STEAL INTEL', i);
+    for (final SafeBox s in level.safes) {
+      if (!s.opened && (centerOf(s.cell) - pos).distance <= 56) {
+        return GameAction(ActionKind.safe, 'CRACK SAFE', s);
       }
     }
-    for (final Guard g in guards) {
-      if (!g.knockedOut &&
-          g.state != GuardState.alert &&
-          (g.pos - agentPos).distance < 46) {
-        return ActionPrompt(ActionKind.takedown, 'TAKEDOWN', g);
+    for (final IntelPickup i in level.intel) {
+      if (!i.taken && (centerOf(i.cell) - pos).distance <= 52) {
+        return GameAction(ActionKind.intel, 'STEAL INTEL', i);
       }
     }
-    return null;
+    for (final Guard g in level.guards) {
+      if (!g.isDown && g.awareness < 0.85 && (g.pos - pos).distance <= 48) {
+        return GameAction(ActionKind.takedown, 'TAKEDOWN', g);
+      }
+    }
+    return GameAction.none;
   }
 
   MiniGameRequest? interact() {
-    final ActionPrompt? act = currentAction();
-    if (act == null) return null;
+    final GameAction act = currentAction();
+    if (act.kind == ActionKind.none) return null;
     if (act.kind == ActionKind.lockpick) {
-      return MiniGameRequest(MiniGameType.lockpick, act.target);
+      return MiniGameRequest(act, pins: 4);
+    }
+    if (act.kind == ActionKind.safe) {
+      return MiniGameRequest(act, pins: 5);
     }
     if (act.kind == ActionKind.hack) {
-      return MiniGameRequest(MiniGameType.hack, act.target);
+      return MiniGameRequest(act, hack: HackType.frequency);
     }
     if (act.kind == ActionKind.intel) {
-      final IntelItem i = act.target as IntelItem;
-      i.collected = true;
-      Audio.pickup();
-      addFloat(i.pos, 'INTEL ACQUIRED', Palette.gold, 1.2);
+      final IntelPickup i = act.target as IntelPickup;
+      i.taken = true;
+      bonusCash += 150;
+      ArcadeAudio.pickup();
+      floatText(centerOf(i.cell), '+\$150 INTEL', const Color(0xFFFACC15));
     }
     if (act.kind == ActionKind.takedown) {
       final Guard g = act.target as Guard;
-      g.knockedOut = true;
-      Audio.takedown();
-      addFloat(g.pos, 'TAKEDOWN', Palette.green);
+      g.downTimer = 9999;
+      takedowns++;
+      ArcadeAudio.takedown();
+      burst(g.pos, const Color(0xFF4ADE80), 12);
+      floatText(g.pos, 'TAKEDOWN', const Color(0xFF4ADE80));
     }
     return null;
   }
 
   void resolveMiniGame(MiniGameRequest req, bool success) {
     if (!success) {
-      triggerAlarm(agentPos, 'SECURITY TAMPER');
+      triggerAlarm(pos, 'SECURITY TAMPER');
       return;
     }
-    if (req.type == MiniGameType.lockpick) {
-      final Door d = req.target as Door;
+    if (req.action.kind == ActionKind.lockpick) {
+      final Door d = req.action.target as Door;
       d.locked = false;
-      d.open = true;
-      Audio.unlock();
-      addFloat(d.center, 'UNLOCKED', Palette.green);
-    } else if (req.type == MiniGameType.hack) {
-      final Terminal t = req.target as Terminal;
+      d.openAmount = 1.0;
+      ArcadeAudio.unlock();
+      floatText(centerOf(d.cell), 'UNLOCKED', const Color(0xFF4ADE80));
+    } else if (req.action.kind == ActionKind.safe) {
+      final SafeBox s = req.action.target as SafeBox;
+      s.opened = true;
+      bonusCash += 300;
+      ArcadeAudio.unlock();
+      floatText(centerOf(s.cell), 'SAFE OPENED +\$300', const Color(0xFFFACC15));
+    } else if (req.action.kind == ActionKind.hack) {
+      final Terminal t = req.action.target as Terminal;
       t.hacked = true;
-      Audio.unlock();
-      addFloat(t.pos, 'SYSTEM BYPASSED', Palette.cyan);
-      for (final LaserGrid l in lasers) {
-        l.disabled = 999;
+      ArcadeAudio.unlock();
+      floatText(centerOf(t.cell), 'SYSTEM BYPASSED', const Color(0xFF38BDF8));
+      for (final LaserGrid l in level.lasers) {
+        l.disabledTimer = 9999;
       }
-      for (final CameraUnit c in cameras) {
-        c.disabled = 999;
+      for (final CameraUnit c in level.cameras) {
+        c.disabledTimer = 9999;
       }
     }
   }
 
-  List<Offset> findPath(Point<int> start, Point<int> goal) {
+  List<Offset> findPath(math.Point<int> start, math.Point<int> goal) {
     if (start == goal) return <Offset>[centerOf(goal)];
-    final Queue<Point<int>> q = Queue<Point<int>>()..add(start);
-    final Map<Point<int>, Point<int>?> parent = <Point<int>, Point<int>?>{
-      start: null
-    };
-    const List<Point<int>> dirs = <Point<int>>[
-      Point<int>(1, 0),
-      Point<int>(-1, 0),
-      Point<int>(0, 1),
-      Point<int>(0, -1),
+    final List<math.Point<int>> q = <math.Point<int>>[start];
+    final Map<math.Point<int>, math.Point<int>?> parent =
+        <math.Point<int>, math.Point<int>?>{start: null};
+    const List<math.Point<int>> dirs = <math.Point<int>>[
+      math.Point<int>(1, 0),
+      math.Point<int>(-1, 0),
+      math.Point<int>(0, 1),
+      math.Point<int>(0, -1),
     ];
-    while (q.isNotEmpty) {
-      final Point<int> cur = q.removeFirst();
+    int head = 0;
+    while (head < q.length) {
+      final math.Point<int> cur = q[head++];
       if (cur == goal) break;
-      for (final Point<int> d in dirs) {
-        final Point<int> nxt = Point<int>(cur.x + d.x, cur.y + d.y);
+      for (final math.Point<int> d in dirs) {
+        final math.Point<int> nxt = math.Point<int>(cur.x + d.x, cur.y + d.y);
         if (parent.containsKey(nxt)) continue;
-        if (!cellPassable(nxt.x, nxt.y)) continue;
+        if (!guardPassable(nxt.x, nxt.y)) continue;
         parent[nxt] = cur;
         q.add(nxt);
       }
     }
     if (!parent.containsKey(goal)) return <Offset>[centerOf(goal)];
     final List<Offset> path = <Offset>[];
-    Point<int>? cur = goal;
+    math.Point<int>? cur = goal;
     while (cur != null && cur != start) {
       path.add(centerOf(cur));
       cur = parent[cur];
@@ -1956,9 +2004,10 @@ class GameWorld {
 class Lure {
   Lure(this.pos);
   final Offset pos;
-  double pulse = 0;
-  int pulses = 0;
+  double t = 0;
+  bool triggered = false;
 }
+
 
   // ============================================================================
 // 7. PAINTERS

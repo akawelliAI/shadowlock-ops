@@ -3726,13 +3726,16 @@ class _RootShellState extends State<RootShell> with SingleTickerProviderStateMix
     return Column(
       children: [
         _header('MISSION SELECT'),
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < kMissions.length; i++) Expanded(child: _missionCard(i)),
-            ],
-          ),
+             Expanded(
+         child: ListView.builder(
+           scrollDirection: Axis.horizontal,
+           itemCount: kMissions.length,
+           itemBuilder: (context, i) => SizedBox(
+             width: 145,
+             child: _missionCard(i),
+           ),
+         ),
+       ),
         ),
       ],
     );
@@ -3762,7 +3765,7 @@ class _RootShellState extends State<RootShell> with SingleTickerProviderStateMix
             padding: const EdgeInsets.all(10),
             child: Column(
               children: [
-                Text('0${i + 1}', style: tStyle(34, c, FontWeight.w900)),
+                           Text('${i + 1}'.padLeft(2, '0'), style: tStyle(24, c, FontWeight.w900)),
                 const SizedBox(height: 6),
                 Text(
                   m.name.toUpperCase(),

@@ -686,7 +686,10 @@ const List<MissionDef> kMissions = [
     pins: 5,
     lures: 4,
     accent: Pal.red,
+    
   ),
+  ...extraMissions,
+  
 ];
 
 // ============================================================================

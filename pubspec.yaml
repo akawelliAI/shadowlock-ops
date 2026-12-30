@@ -12,5 +12,17 @@ dependencies:
     sdk: flutter
   audioplayers: ^6.4.0
 
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_launcher_icons: ^0.14.1
+
+flutter_launcher_icons:
+  android: true
+  ios: false
+  image_path: "assets/icon.png"
+  adaptive_icon_background: "#0B131E"
+  adaptive_icon_foreground: "assets/icon.png"
+
 flutter:
   uses-material-design: true

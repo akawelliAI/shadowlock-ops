@@ -32,7 +32,7 @@ const List<MissionDef> extraMissions = [
     ],
     cameras: [
       CameraDef(10, 1, 90, sweep: 45, group: 1),
-      CameraDef(22, 7, 180, sweep: 50, group: 2),
+      CameraDef(23, 7, 180, sweep: 45, group: 2),
       CameraDef(14, 14, 270, sweep: 40, group: 1),
     ],
     lasers: [
@@ -153,7 +153,7 @@ const List<MissionDef> extraMissions = [
       '#..2...D......#....#...ccc...#',
       '#......#......######...ccc...#',
       '########..::...........###.###',
-      '#......#..::....###....#I#...#',
+      '#......#..::....#D#....#I#...#',
       '#..X...D........#F#....#D#...#',
       '##############################',
     ],
@@ -165,11 +165,11 @@ const List<MissionDef> extraMissions = [
       GuardDef([22, 12, 27, 12, 27, 14, 22, 14], speed: 70, range: 210),
     ],
     cameras: [
-      CameraDef(19, 1, 135, sweep: 45, group: 1),
-      CameraDef(28, 5, 180, sweep: 50, group: 1),
+      CameraDef(18, 1, 135, sweep: 45, group: 1),
+      CameraDef(28, 5, 180, sweep: 45, group: 1),
       CameraDef(1, 9, 45, sweep: 45, group: 2),
       CameraDef(15, 8, 90, sweep: 55, group: 2),
-      CameraDef(28, 13, 180, sweep: 45, group: 1),
+      CameraDef(28, 13, 180, sweep: 40, group: 1),
     ],
     lasers: [
       LaserDef(13, 7, 15, 7, group: 1),

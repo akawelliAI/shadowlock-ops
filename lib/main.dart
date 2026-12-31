@@ -2006,47 +2006,65 @@ class GamePainter extends CustomPainter {
     }
   }
 
-  void _paintAgentBody(Canvas canvas, Offset pos, double facing, double phase, Color suit, Color trim, {bool isPlayer = false}) {
-    canvas.drawOval(Rect.fromCenter(center: pos + const Offset(2, 5), width: 30, height: 24), _fill(const Color(0x77000000)));
+   void _paintAgentBody(Canvas canvas, Offset pos, double facing, double phase, Color suit, Color trim, {bool isPlayer = false}) {
+    final scale = isPlayer ? 1.22 : 1.18;
+    canvas.drawOval(Rect.fromCenter(center: pos + const Offset(2, 6), width: 34, height: 28), _fill(const Color(0x88000000)));
     canvas.save();
     canvas.translate(pos.dx, pos.dy);
     canvas.rotate(facing);
+    canvas.scale(scale, scale);
 
-    // Subtle rim glow so the player never blends into dark floors.
     if (isPlayer) {
-      canvas.drawCircle(Offset.zero, 15.5, _fill(trim.withValues(alpha: 0.15)));
+      canvas.drawCircle(Offset.zero, 16, _fill(trim.withValues(alpha: 0.14)));
     }
 
+    // Boots.
     final swing = math.sin(phase) * 5;
-    canvas.drawOval(Rect.fromCenter(center: Offset(swing, -7), width: 12, height: 7), _fill(const Color(0xFF0A0F14)));
-    canvas.drawOval(Rect.fromCenter(center: Offset(-swing, 7), width: 12, height: 7), _fill(const Color(0xFF0A0F14)));
+    canvas.drawOval(Rect.fromCenter(center: Offset(swing, -7.5), width: 12, height: 7), _fill(const Color(0xFF090D12)));
+    canvas.drawOval(Rect.fromCenter(center: Offset(-swing, 7.5), width: 12, height: 7), _fill(const Color(0xFF090D12)));
 
-    // Torso & tactical vest.
-    final torso = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 18, height: 27), const Radius.circular(9));
+    // Torso.
+    final torso = RRect.fromRectAndRadius(Rect.fromCenter(center: const Offset(-1, 0), width: 17, height: 26), const Radius.circular(8.5));
     canvas.drawRRect(torso, _fill(suit));
     canvas.drawRRect(torso, _stroke(trim, 1.8));
 
-    // Shoulder armor plates & chest rig lines.
-    final plateColor = Color.lerp(suit, trim, 0.24)!;
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-1, -10.5), width: 11, height: 6), const Radius.circular(3)), _fill(plateColor));
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-1, 10.5), width: 11, height: 6), const Radius.circular(3)), _fill(plateColor));
-    canvas.drawLine(const Offset(-4, -6), const Offset(4, -6), _stroke(trim.withValues(alpha: 0.45), 1.2));
-    canvas.drawLine(const Offset(-4, 6), const Offset(4, 6), _stroke(trim.withValues(alpha: 0.45), 1.2));
+    // Shoulder pads with dark separation outline.
+    final padColor = Color.lerp(suit, trim, 0.25)!;
+    final leftPad = RRect.fromRectAndRadius(Rect.fromCenter(center: const Offset(-1.5, -11), width: 11, height: 6.5), const Radius.circular(3.2));
+    final rightPad = RRect.fromRectAndRadius(Rect.fromCenter(center: const Offset(-1.5, 11), width: 11, height: 6.5), const Radius.circular(3.2));
+    canvas.drawRRect(leftPad, _fill(padColor));
+    canvas.drawRRect(leftPad, _stroke(const Color(0xFF0A0F14), 1.2));
+    canvas.drawRRect(rightPad, _fill(padColor));
+    canvas.drawRRect(rightPad, _stroke(const Color(0xFF0A0F14), 1.2));
 
-    // Arms & weapon silhouette.
-    canvas.drawLine(const Offset(0, -11), Offset(11, -4 + swing * 0.2), _stroke(suit, 5));
-    canvas.drawLine(const Offset(0, 11), Offset(11, 4 - swing * 0.2), _stroke(suit, 5));
+    // Chest harness lines.
+    canvas.drawLine(const Offset(-4, -6), const Offset(3, -6), _stroke(const Color(0xFF0A0F14), 1.4));
+    canvas.drawLine(const Offset(-4, 6), const Offset(3, 6), _stroke(const Color(0xFF0A0F14), 1.4));
+
     if (isPlayer) {
-      canvas.drawRect(const Rect.fromLTWH(9, -2, 13, 4), _fill(const Color(0xFF2B3948)));
-      canvas.drawRect(const Rect.fromLTWH(16, -2.5, 6, 5), _fill(const Color(0xFF4B6075)));
+      // Tactical pistol stance (left arm tucked, right arm extended forward).
+      canvas.drawLine(const Offset(-1, -11), Offset(6 + swing * 0.2, -9), _stroke(suit, 4.5));
+      canvas.drawLine(const Offset(-1, -11), Offset(6 + swing * 0.2, -9), _stroke(trim, 1.0));
+      canvas.drawLine(const Offset(0, 10), const Offset(11, 3.5), _stroke(suit, 4.5));
+      canvas.drawLine(const Offset(0, 10), const Offset(11, 3.5), _stroke(trim, 1.0));
+      // Suppressed pistol.
+      canvas.drawRect(const Rect.fromLTWH(9, 1.5, 9, 3.8), _fill(const Color(0xFF1A222B)));
+      canvas.drawRect(const Rect.fromLTWH(9, 1.5, 9, 3.8), _stroke(trim, 0.9));
+      canvas.drawRect(const Rect.fromLTWH(18, 2.0, 6.5, 2.8), _fill(const Color(0xFF2B3948)));
+      canvas.drawRect(const Rect.fromLTWH(18, 2.0, 6.5, 2.8), _stroke(trim.withValues(alpha: 0.7), 0.7));
     } else {
-      canvas.drawRect(const Rect.fromLTWH(8, -2.5, 16, 5), _fill(const Color(0xFF1A222B)));
-      canvas.drawRect(const Rect.fromLTWH(8, -2.5, 16, 5), _stroke(trim.withValues(alpha: 0.55), 0.8));
+      // Guard two-handed rifle stance.
+      canvas.drawLine(const Offset(0, -10.5), const Offset(12, -3.5), _stroke(suit, 4.5));
+      canvas.drawLine(const Offset(0, 10.5), const Offset(13, 2.5), _stroke(suit, 4.5));
+      // Assault rifle silhouette.
+      canvas.drawRect(const Rect.fromLTWH(4, -2.5, 23, 4.5), _fill(const Color(0xFF0D131A)));
+      canvas.drawRect(const Rect.fromLTWH(4, -2.5, 23, 4.5), _stroke(trim.withValues(alpha: 0.65), 0.9));
+      canvas.drawRect(const Rect.fromLTWH(11, -3.5, 5, 6.5), _fill(const Color(0xFF1E2936)));
     }
 
-    // Head.
-    canvas.drawCircle(const Offset(1, 0), 7.8, _fill(Color.lerp(suit, Colors.black, 0.35)!));
-    canvas.drawCircle(const Offset(1, 0), 7.8, _stroke(trim, 1.3));
+    // Head with dark contour + trim rim.
+    canvas.drawCircle(const Offset(0.5, 0), 7.8, _fill(const Color(0xFF0D131A)));
+    canvas.drawCircle(const Offset(0.5, 0), 7.8, _stroke(trim, 1.5));
     canvas.restore();
   }
 
@@ -2054,12 +2072,12 @@ class GamePainter extends CustomPainter {
     final trim = switch (g.state) {
       GuardState.alert => Pal.red,
       GuardState.suspicious => Pal.amber,
-      _ => const Color(0xFF9FB4C8),
+      _ => const Color(0xFF8CA4BE),
     };
-    _paintAgentBody(canvas, g.pos, g.facing, g.walkPhase, const Color(0xFF3E5682), trim);
+    _paintAgentBody(canvas, g.pos, g.facing, g.walkPhase, const Color(0xFF263854), trim);
     if (g.detect > 0.02 || g.state == GuardState.alert) {
       final color = g.state == GuardState.alert || g.detect >= 1 ? Pal.red : Pal.amber;
-      final at = g.pos - const Offset(0, 28);
+      final at = g.pos - const Offset(0, 30);
       canvas.drawCircle(at, 10, _fill(const Color(0xCC000000)));
       final amount = g.state == GuardState.alert ? 1.0 : g.detect;
       _p
@@ -2076,11 +2094,12 @@ class GamePainter extends CustomPainter {
     canvas.save();
     canvas.translate(g.pos.dx, g.pos.dy);
     canvas.rotate(g.facing);
-    final torso = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 28, height: 15), const Radius.circular(7));
-    canvas.drawRRect(torso, _fill(const Color(0xFF29344B)));
-    canvas.drawCircle(const Offset(18, 0), 7, _fill(const Color(0xFF1D2536)));
+    final torso = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset.zero, width: 30, height: 16), const Radius.circular(8));
+    canvas.drawRRect(torso, _fill(const Color(0xFF24324A)));
+    canvas.drawRRect(torso, _stroke(const Color(0xFF566D8A), 1.2));
+    canvas.drawCircle(const Offset(19, 0), 7.5, _fill(const Color(0xFF131A26)));
     canvas.restore();
-    _text(canvas, 'z z', g.pos - Offset(0, 16 + math.sin(world.time * 2) * 3), 10, Pal.dim);
+    _text(canvas, 'z z', g.pos - Offset(0, 18 + math.sin(world.time * 2) * 3), 10, Pal.dim);
   }
 
   void _paintCamera(Canvas canvas, SecCamera c) {
@@ -2097,6 +2116,38 @@ class GamePainter extends CustomPainter {
     if (!c.active && !c.hacked) _text(canvas, 'EMP', c.pos - const Offset(0, 16), 9, Pal.violet);
     if (c.active && c.detect > 0) {
       canvas.drawRect(Rect.fromLTWH(c.pos.dx - 14, c.pos.dy - 20, 28 * c.detect, 4), _fill(Pal.amber));
+    }
+  }
+
+  void _paintPlayer(Canvas canvas) {
+    final p = world.player;
+    if (world.inVent) {
+      canvas.drawCircle(p, 15, _stroke(Pal.cyan.withValues(alpha: 0.8), 1.5));
+    }
+    final alpha = world.inVent ? 0.35 : (world.inShadow ? 0.72 : 1.0);
+    _paintAgentBody(
+      canvas,
+      p,
+      world.facing,
+      world.walkPhase,
+      const Color(0xFF1D2C3E).withValues(alpha: alpha),
+      Pal.cyan.withValues(alpha: alpha),
+      isPlayer: true,
+    );
+    // Crisp NVG lenses on the helmet.
+    final f = Offset(math.cos(world.facing), math.sin(world.facing));
+    final side = Offset(-f.dy, f.dx);
+    final leftEye = p + f * 8.5 + side * 3.6;
+    final rightEye = p + f * 8.5 - side * 3.6;
+    canvas.drawCircle(leftEye, 4.4, _fill(Pal.green.withValues(alpha: 0.32)));
+    canvas.drawCircle(rightEye, 4.4, _fill(Pal.green.withValues(alpha: 0.32)));
+    canvas.drawCircle(leftEye, 2.3, _fill(Pal.green));
+    canvas.drawCircle(rightEye, 2.3, _fill(Pal.green));
+    if (world.sneaking) _text(canvas, 'SILENT', p + const Offset(0, 26), 8, Pal.cyan.withValues(alpha: 0.85));
+    if (world.channel != null) {
+      final bar = Rect.fromLTWH(p.dx - 24, p.dy - 32, 48, 6);
+      canvas.drawRect(bar, _fill(const Color(0xCC000000)));
+      canvas.drawRect(Rect.fromLTWH(bar.left, bar.top, 48 * world.channelProgress, 6), _fill(Pal.green));
     }
   }
 

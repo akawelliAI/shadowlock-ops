@@ -2151,38 +2151,6 @@ class GamePainter extends CustomPainter {
     }
   }
 
-  void _paintPlayer(Canvas canvas) {
-    final p = world.player;
-    if (world.inVent) {
-      canvas.drawCircle(p, 14, _stroke(Pal.cyan.withValues(alpha: 0.8), 1.5));
-    }
-    final alpha = world.inVent ? 0.35 : (world.inShadow ? 0.72 : 1.0);
-    _paintAgentBody(
-      canvas,
-      p,
-      world.facing,
-      world.walkPhase,
-      const Color(0xFF1F2D3D).withValues(alpha: alpha),
-      Pal.cyan.withValues(alpha: alpha),
-      isPlayer: true,
-    );
-    // Night-vision goggles with subtle glow.
-    final f = Offset(math.cos(world.facing), math.sin(world.facing));
-    final side = Offset(-f.dy, f.dx);
-    final leftEye = p + f * 7.5 + side * 3.2;
-    final rightEye = p + f * 7.5 - side * 3.2;
-    canvas.drawCircle(leftEye, 4.2, _fill(Pal.green.withValues(alpha: 0.35)));
-    canvas.drawCircle(rightEye, 4.2, _fill(Pal.green.withValues(alpha: 0.35)));
-    canvas.drawCircle(leftEye, 2.3, _fill(Pal.green));
-    canvas.drawCircle(rightEye, 2.3, _fill(Pal.green));
-    if (world.sneaking) _text(canvas, 'SILENT', p + const Offset(0, 24), 8, Pal.cyan.withValues(alpha: 0.85));
-    if (world.channel != null) {
-      final bar = Rect.fromLTWH(p.dx - 24, p.dy - 30, 48, 6);
-      canvas.drawRect(bar, _fill(const Color(0xCC000000)));
-      canvas.drawRect(Rect.fromLTWH(bar.left, bar.top, 48 * world.channelProgress, 6), _fill(Pal.green));
-    }
-  }
-
   void _paintEffects(Canvas canvas) {
     for (final r in world.rings) {
       final k = r.age / r.duration;

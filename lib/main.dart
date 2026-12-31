@@ -2028,8 +2028,8 @@ class GamePainter extends CustomPainter {
 
     // Shoulder armor plates & chest rig lines.
     final plateColor = Color.lerp(suit, trim, 0.24)!;
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromCenter(center: Offset(-1, -10.5), width: 11, height: 6), const Radius.circular(3)), _fill(plateColor));
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromCenter(center: Offset(-1, 10.5), width: 11, height: 6), const Radius.circular(3)), _fill(plateColor));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-1, -10.5), width: 11, height: 6), const Radius.circular(3)), _fill(plateColor));
+    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(-1, 10.5), width: 11, height: 6), const Radius.circular(3)), _fill(plateColor));
     canvas.drawLine(const Offset(-4, -6), const Offset(4, -6), _stroke(trim.withValues(alpha: 0.45), 1.2));
     canvas.drawLine(const Offset(-4, 6), const Offset(4, 6), _stroke(trim.withValues(alpha: 0.45), 1.2));
 
